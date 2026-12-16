@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>斯芬克招聘会 · 合作院校列表页</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="fontawesome.slim.css">
+<style>
+  * { -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; margin: 0; overflow: hidden; }
+  ::-webkit-scrollbar { width: 0; height: 0; }
+
+  /* 舞台：手机居中，窗口小于手机时可滚动，手机尺寸恒定不变 */
+  .stage { height: 100vh; overflow: auto; display: flex; padding: 20px; box-sizing: border-box; background: linear-gradient(135deg,#ffeef6,#fff0f7,#fdeaf4); }
+
+  /* 标准手机外框：固定物理尺寸，不随窗口缩放 */
+  .phone-shell {
+    margin: auto;
+    flex: 0 0 auto;
+    width: 400px;
+    height: 860px;
+    border: 10px solid #161a22;
+    border-radius: 46px;
+    background: #fff7fb;
+    box-shadow: 0 24px 60px rgba(160,50,110,.26), 0 2px 6px rgba(160,50,110,.16);
+    overflow: hidden;
+    position: relative;
+  }
+  .phone-screen { height: 100%; overflow-y: auto; overflow-x: hidden; position: relative; background: linear-gradient(180deg,#fff2f9 0%,#fff8fc 30%,#fdf6fa 100%); padding-bottom: 76px; }
+  /* 右侧悬浮分享标签（竖排文字，贴右边缘） */
+  /* 底部咨询栏：绝对定位固定在手机屏幕底部，不随任何交互移动 */
+  .fixed-consult { position: absolute; left: 0; right: 0; bottom: 0; z-index: 40; background: #fff; border-top: 1px solid #f3f4f6; padding: 12px 16px; }
+  .notch { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 132px; height: 26px; background: #161a22; border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; z-index: 30; }
+
+  /* toast */
+  #toast { position: fixed; left: 50%; bottom: 90px; transform: translate(-50%, 12px); background: rgba(22,26,34,.92); color: #fff; font-size: 13px; padding: 11px 20px; border-radius: 22px; opacity: 0; visibility: hidden; transition: opacity .25s ease, transform .25s ease, visibility .25s; z-index: 60; white-space: nowrap; pointer-events: none; }
+  #toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+
+  .btn-click:active { transform: scale(.96); }
+  .capsule-dot { width: 4px; height: 4px; border-radius: 50%; background: #111; display: inline-block; }
+
+  /* ===== 简洁玫红 Banner 风格 ===== */
+  .holo-banner {
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    background: linear-gradient(110deg, #dc2e73 0%, #e8427f 42%, #f0619b 100%);
+  }
+  .banner-arc { position: absolute; border: 1px solid rgba(255,255,255,.35); border-radius: 50%; }
+  .banner-kicker { color: rgba(255,255,255,.92); font-size: 11px; font-weight: 600; letter-spacing: 4px; margin-bottom: 10px; }
+  .banner-title { color: #fff; font-size: 21px; font-weight: 900; letter-spacing: 1px; line-height: 1.4; text-shadow: 0 1px 4px rgba(120,10,60,.25); }
+  .banner-sub { color: rgba(255,255,255,.82); font-size: 9px; font-weight: 600; letter-spacing: 2px; margin-top: 10px; }
+
+  /* ===== 二级页：院校详情 ===== */
+  #detailPage { display: none; position: absolute; inset: 0; overflow-y: auto; z-index: 25; background: linear-gradient(180deg,#fff2f9 0%,#fff8fc 30%,#fdf6fa 100%); padding-bottom: 76px; }
+  .detail-sec-title { font-weight: 800; color: #1f2937; border-left: 3px solid #ec4899; padding-left: 8px; }
+
+  /* ===== 客服会话弹窗 ===== */
+  #chatPage { display: none; position: absolute; inset: 0; z-index: 50; flex-direction: column; background: #f5f5f7; }
+  .chat-nav { height: 50px; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; background: #fff; border-bottom: 1px solid #f0f0f0; }
+  .chat-contact { flex: 0 0 auto; background: #fff; padding: 12px 16px; border-bottom: 1px solid #f0f0f0; }
+  .chat-body { flex: 1 1 auto; overflow-y: auto; padding: 16px; }
+  .chat-avatar { width: 34px; height: 34px; border-radius: 50%; background: #1f2937; color: #fff; font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content-center; }
+  .chat-bubble { background: #fff; border-radius: 4px 12px 12px 12px; padding: 12px 14px; font-size: 12px; line-height: 1.7; color: #374151; max-width: calc(100% - 44px); box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+  .chat-inputbar { flex: 0 0 auto; background: #fff; border-top: 1px solid #f0f0f0; padding: 10px 14px 14px; }
+  .chat-input { border: 1px solid #e5e7eb; border-radius: 8px; height: 36px; display: flex; align-items: center; padding: 0 12px; font-size: 12px; color: #9ca3af; }
+
+  /* ===== 分享面板 ===== */
+  .overlay-mask { display: none; position: absolute; inset: 0; z-index: 55; background: rgba(0,0,0,.42); }
+  .overlay-mask.show { display: block; }
+  .share-sheet { display: none; position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 56; }
+  .share-sheet.show { display: block; }
+  .share-group { background: #fff; border-radius: 14px; overflow: hidden; }
+  .share-item { display: block; width: 100%; height: 52px; font-size: 15px; color: #111; background: #fff; }
+  .share-item:active { background: #f2f2f2; }
+  .share-sep { height: 1px; background: #e8e8e8; margin: 0 16px; }
+  .share-cancel { display: block; width: 100%; height: 50px; margin-top: 8px; border-radius: 14px; background: #fff; font-size: 15px; color: #333; }
+  .share-cancel:active { background: #f2f2f2; }
+
+  /* ===== 分享海报 ===== */
+  #posterPage { display: none; position: absolute; inset: 0; z-index: 58; flex-direction: column; background: #efeef1; }
+  .poster-topbar { flex: 0 0 auto; height: 50px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; background: #fff; border-bottom: 1px solid #eee; }
+  .poster-stage { flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; align-items: center; padding: 8px 10px 12px; }
+  .poster-card { position: relative; width: 100%; flex: 1 1 auto; min-height: 620px; border-radius: 12px; overflow: hidden; box-sizing: border-box; padding: 36px 28px; color: #fff;
+    background: linear-gradient(150deg, #d81f6a 0%, #e8427f 45%, #f4689f 100%); box-shadow: 0 10px 30px rgba(190,30,100,.3); display: flex; flex-direction: column; }
+  .poster-deco { position: absolute; border-radius: 50%; border: 1px solid rgba(255,255,255,.28); pointer-events: none; }
+  .poster-deco-a { width: 220px; height: 220px; right: -70px; top: -60px; }
+  .poster-deco-b { width: 150px; height: 150px; right: -24px; top: -14px; }
+  .poster-brand { font-size: 15px; font-weight: 700; letter-spacing: 2px; opacity: .9; }
+  .poster-kicker { margin-top: 46px; font-size: 16px; letter-spacing: 4px; opacity: .9; }
+  .poster-title { margin-top: 14px; font-size: 44px; font-weight: 900; line-height: 1.28; letter-spacing: 1px; text-shadow: 0 2px 6px rgba(120,10,60,.25); }
+  .poster-en { margin-top: 16px; font-size: 12px; letter-spacing: 2px; opacity: .8; }
+  .poster-line { width: 56px; height: 4px; background: rgba(255,255,255,.85); border-radius: 2px; margin-top: 30px; }
+  .poster-desc { margin-top: 24px; font-size: 15px; line-height: 2; opacity: .92; }
+  .poster-qr { margin-top: auto; align-self: flex-start; width: 96px; height: 96px; border-radius: 12px; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+  .poster-qr-inner { color: #d81f6a; font-size: 22px; font-weight: 900; letter-spacing: -1px; }
+  .poster-qr-tip { margin-top: 10px; font-size: 12px; opacity: .85; }
+  .poster-coop { margin-top: 18px; padding: 12px 14px; background: rgba(255,255,255,.15); border-radius: 10px; font-size: 12px; line-height: 1.8; opacity: .96; }
+  .poster-actions { display: flex; gap: 12px; width: 100%; margin-top: 18px; }
+  .poster-btn { flex: 1; height: 46px; border-radius: 23px; background: linear-gradient(100deg,#f43f8e,#db2777); color: #fff; font-size: 15px; font-weight: 700; box-shadow: 0 4px 12px rgba(219,39,119,.3); }
+  .poster-btn-ghost { background: #fff; color: #db2777; border: 1px solid #f3c4dc; box-shadow: none; }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="phone-shell">
+    <div class="notch"></div>
+    <div class="phone-screen" id="phoneScreen">
+
+      <!-- 状态栏 -->
+      <div class="h-11 flex items-end justify-between px-6 pb-1 text-[12px] font-semibold text-gray-900 bg-gradient-to-r from-pink-200 via-rose-100 to-pink-100">
+        <span>10:53</span>
+        <div class="flex items-center gap-1.5">
+          <i class="fa-solid fa-signal text-[11px]"></i>
+          <i class="fa-solid fa-wifi text-[11px]"></i>
+          <span class="flex items-center gap-0.5"><i class="fa-solid fa-battery-full text-[12px]"></i>65</span>
+        </div>
+      </div>
+
+      <!-- 顶部导航 -->
+      <div class="h-13 flex items-center justify-between px-4 py-3">
+        <button class="text-gray-800 text-lg btn-click w-6 text-left" onclick="showToast('首页暂未接入（原型）')"><i class="fa-solid fa-house"></i></button>
+        <span class="text-[16px] font-semibold text-gray-900">留学院校</span>
+        <div class="flex items-center gap-1 border border-gray-300/80 bg-white/70 rounded-full px-2.5 py-1">
+          <span class="flex gap-1"><i class="capsule-dot"></i><i class="capsule-dot"></i><i class="capsule-dot"></i></span>
+          <span class="w-3.5 h-3.5 rounded-full border-2 border-gray-700 flex items-center justify-center"><span class="w-1 h-1 rounded-full bg-gray-700"></span></span>
+        </div>
+      </div>
+
+      <!-- Banner：简洁玫红招聘会风格 -->
+      <div class="px-3 mt-1">
+        <div class="holo-banner shadow-md" style="height: 118px;">
+          <!-- 右上角半透明圆弧装饰 -->
+          <div class="banner-arc" style="width:120px;height:120px;right:-38px;top:-42px;"></div>
+          <!-- 主文字区：居中 -->
+          <div class="relative h-full flex flex-col items-center justify-center text-center px-4">
+            <div class="banner-title">斯芬克合作院校</div>
+            <div class="banner-sub">CAMPUS RECRUITMENT · SFK</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 标题 + 筛选 -->
+      <div class="flex items-center justify-between px-4 mt-5 mb-2.5">
+        <div class="flex items-center gap-2">
+          <span class="w-1 h-4 rounded-full bg-gradient-to-b from-pink-500 to-rose-600"></span>
+          <h2 class="text-[17px] font-extrabold text-gray-900 italic">合作院校</h2>
+        </div>
+        <div class="relative text-[11px] text-pink-600/85 font-medium">
+          <button class="btn-click flex items-center gap-1" onclick="toggleCountryMenu()"><span id="countryLabel">全部国家</span> <i class="fa-solid fa-caret-down"></i></button>
+          <div id="countryMenu" class="hidden absolute right-0 top-6 z-30 bg-white rounded-xl shadow-lg border border-pink-100 py-1 w-28"></div>
+        </div>
+      </div>
+
+      <!-- 院校卡片列表 -->
+      <div class="px-3 space-y-2 pb-2" id="schoolList"></div>
+
+      <!-- ==================== 二级页：合作院校详情 ==================== -->
+      <div id="detailPage">
+        <!-- 状态栏 -->
+        <div class="h-11 flex items-end justify-between px-6 pb-1 text-[12px] font-semibold text-gray-900 bg-gradient-to-r from-pink-200 via-rose-100 to-pink-100">
+          <span>11:51</span>
+          <div class="flex items-center gap-1.5">
+            <i class="fa-solid fa-signal text-[11px]"></i>
+            <i class="fa-solid fa-wifi text-[11px]"></i>
+            <span class="flex items-center gap-0.5"><i class="fa-solid fa-battery-full text-[12px]"></i>65</span>
+          </div>
+        </div>
+        <!-- 顶部导航 -->
+        <div class="h-13 flex items-center justify-between px-4 py-3" style="background:linear-gradient(100deg,#f9d9ec,#fbe4f0 45%,#e8f6f6);">
+          <button class="text-gray-900 text-lg btn-click w-6 text-left" onclick="closeDetail()"><i class="fa-solid fa-chevron-left"></i></button>
+          <span class="text-[16px] font-bold text-gray-900">合作院校详情</span>
+          <div class="flex items-center gap-1 border border-gray-300/80 bg-white/70 rounded-full px-2.5 py-1">
+            <span class="flex gap-1"><i class="capsule-dot"></i><i class="capsule-dot"></i><i class="capsule-dot"></i></span>
+            <span class="w-3.5 h-3.5 rounded-full border-2 border-gray-700 flex items-center justify-center"><span class="w-1 h-1 rounded-full bg-gray-700"></span></span>
+          </div>
+        </div>
+
+        <!-- 院校头部信息 -->
+        <div class="bg-white px-4 py-4 flex gap-3 items-center">
+          <div id="dLogo" class="w-14 h-14 rounded-lg bg-gradient-to-br from-pink-400 to-rose-500 flex items-center justify-center text-white font-bold text-lg shrink-0"></div>
+          <div class="flex-1 min-w-0">
+            <div id="dName" class="text-[16px] font-extrabold text-gray-900"></div>
+            <div id="dFounded" class="text-[11px] text-gray-500 mt-1"></div>
+            <div id="dAddr" class="text-[11px] text-gray-500 mt-0.5 truncate"></div>
+          </div>
+        </div>
+        <!-- 校园风光 -->
+        <div class="mt-2 bg-white px-4 py-4">
+          <div class="detail-sec-title text-[14px]">校园风光</div>
+          <img id="dHero" src="" alt="校园风光" class="w-full h-[150px] object-cover rounded-lg mt-3 bg-gray-100">
+          <div class="text-[9px] text-gray-400 mt-1.5">*图片来源于网络，仅供参考</div>
+        </div>
+
+        <!-- 院校简介 -->
+        <div class="mt-2 bg-white px-4 py-4">
+          <div class="detail-sec-title text-[14px] mb-2">院校简介</div>
+          <p id="dIntro" class="text-[12px] text-gray-600 leading-[1.9]"></p>
+        </div>
+
+        <!-- 院校合作信息 -->
+        <div class="mt-2 bg-white px-4 py-4">
+          <div class="detail-sec-title text-[14px] mb-2">院校合作信息</div>
+          <p id="dCoop" class="text-[12px] text-gray-600 leading-[1.9]"></p>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- 右侧悬浮分享标签（竖排文字） -->
+
+    <!-- 底部咨询栏：固定在手机屏幕底部，不随滚动/筛选/页面切换变化 -->
+    <div class="fixed-consult">
+      <button onclick="openChat()" class="w-full h-11 rounded-full text-white text-[15px] font-bold flex items-center justify-center gap-2 btn-click shadow-md" style="background:linear-gradient(100deg,#f43f8e,#e11d74 55%,#db2777);box-shadow:0 4px 14px rgba(219,39,119,.38);">
+        <i class="fa-regular fa-comment-dots"></i> 在线咨询
+      </button>
+    </div>
+
+    <!-- ==================== 客服会话弹窗 ==================== -->
+    <div id="chatPage">
+      <!-- 状态栏 -->
+      <div class="h-11 flex items-end justify-between px-6 pb-1 text-[12px] font-semibold text-gray-900 bg-white">
+        <span>10:53</span>
+        <div class="flex items-center gap-1.5">
+          <i class="fa-solid fa-signal text-[11px]"></i>
+          <i class="fa-solid fa-wifi text-[11px]"></i>
+          <span class="flex items-center gap-0.5"><i class="fa-solid fa-battery-full text-[12px]"></i>65</span>
+        </div>
+      </div>
+      <!-- 顶部导航 -->
+      <div class="chat-nav">
+        <button onclick="closeChat()" class="btn-click text-gray-900 text-lg w-6 text-left"><i class="fa-solid fa-chevron-left"></i></button>
+        <span class="text-[16px] font-bold text-gray-900">客服会话</span>
+        <div class="flex items-center gap-1 border border-gray-300/80 bg-white rounded-full px-2.5 py-1">
+          <span class="flex gap-1"><i class="capsule-dot"></i><i class="capsule-dot"></i><i class="capsule-dot"></i></span>
+          <span class="w-3.5 h-3.5 rounded-full border-2 border-gray-700 flex items-center justify-center"><span class="w-1 h-1 rounded-full bg-gray-700"></span></span>
+        </div>
+      </div>
+      <!-- 会话对象 -->
+      <div class="chat-contact">
+        <div class="text-[15px] font-extrabold text-gray-900">斯芬克国际艺术留学</div>
+        <div class="text-[10px] text-gray-400 mt-0.5">客服会话</div>
+      </div>
+      <!-- 消息区 -->
+      <div class="chat-body">
+        <div class="flex gap-2.5 items-start">
+          <div class="chat-avatar shrink-0">斯芬克</div>
+          <div class="chat-bubble">
+            您好，欢迎来到斯芬克，我们是作品集辅导，艺术留学规划，背景提升等服务。或者留下您的姓名+电话+专业，预留安排资深顾问老师马上回电解答；您也可以加微信：18610867453专业老师一对一沟通。
+          </div>
+        </div>
+      </div>
+      <!-- 输入区 -->
+      <div class="chat-inputbar">
+        <div class="chat-input">发消息...</div>
+        <div class="flex items-center justify-between mt-2.5 px-0.5 text-gray-500">
+          <i class="fa-regular fa-circle-plus text-[22px]"></i>
+          <i class="fa-solid fa-pen text-[19px]"></i>
+          <i class="fa-regular fa-face-smile text-[21px]"></i>
+          <i class="fa-solid fa-microphone text-[19px]"></i>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 分享面板 ==================== -->
+    <div id="shareMask" class="overlay-mask" onclick="closeShare()"></div>
+    <div id="shareSheet" class="share-sheet">
+      <div class="share-group">
+        <button class="share-item" onclick="shareToWechat()">发送给微信好友</button>
+        <div class="share-sep"></div>
+        <button class="share-item" onclick="openPoster()">生成图片分享</button>
+      </div>
+      <button class="share-cancel" onclick="closeShare()">取消</button>
+    </div>
+
+    <!-- ==================== 分享海报 ==================== -->
+    <div id="posterPage">
+      <div class="poster-topbar">
+        <button onclick="closePoster()" class="btn-click text-gray-800 text-lg w-6 text-left"><i class="fa-solid fa-chevron-left"></i></button>
+        <span class="text-[16px] font-bold text-gray-900">分享海报</span>
+        <span class="w-6"></span>
+      </div>
+      <div class="poster-stage">
+        <div class="poster-card" id="posterCard">
+          <div class="poster-deco poster-deco-a"></div>
+          <div class="poster-deco poster-deco-b"></div>
+          <div class="poster-brand">新东方 · 斯芬克</div>
+          <div class="poster-kicker">斯芬克合作院校</div>
+          <div class="poster-title" id="posterName">斯芬克招聘会<br>合作院校</div>
+          <div class="poster-en" id="posterSub">CAMPUS RECRUITMENT · SFK</div>
+          <div class="poster-line"></div>
+          <div class="poster-desc" id="posterIntro">携手全球名校，链接职业未来<br>与海外院校面对面，开启你的艺术留学新程</div>
+          <div class="poster-coop" id="posterCoop"></div>
+          <div class="poster-qr"><div class="poster-qr-inner">SFK</div></div>
+          <div class="poster-qr-tip">扫码查看合作院校</div>
+        </div>
+        <div class="poster-actions">
+          <button onclick="savePoster()" class="btn-click poster-btn">保存图片</button>
+          <button onclick="closePoster()" class="btn-click poster-btn poster-btn-ghost">返回</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  // ===== 院校数据（随机国际高校占位） =====
+  // ===== 院校头像（真实校园建筑图，压缩内嵌） =====
+  const avatars = ['img/avatar1.jpg','img/avatar2.jpg','img/avatar3.jpg','img/avatar4.jpg','img/avatar5.jpg','img/avatar6.jpg','img/avatar7.jpg','img/avatar8.jpg','img/avatar9.jpg','img/avatar10.jpg','img/avatar11.jpg','img/avatar12.jpg'];
+
+  const schools = [
+    { cn:'麻省理工学院',       en:'Massachusetts Institute of Technology', loc:'美国-马萨诸塞-剑桥',      abbr:'MIT', g:'from-blue-500 to-indigo-700',   intro:'理工科顶尖学府，创新与科技人才培养的摇篮' },
+    { cn:'斯坦福大学',         en:'Stanford University',                    loc:'美国-加利福尼亚-帕洛阿托', abbr:'SU',  g:'from-red-400 to-rose-600',    intro:'硅谷腹地的顶尖名校，创新创业氛围浓厚' },
+    { cn:'牛津大学',           en:'University of Oxford',                  loc:'英国-英格兰-牛津',        abbr:'OX',  g:'from-amber-500 to-orange-700', intro:'英语世界最古老的大学，人文底蕴深厚' },
+    { cn:'哈佛大学',           en:'Harvard University',                    loc:'美国-马萨诸塞-剑桥',      abbr:'HU',  g:'from-red-500 to-red-800',     intro:'全球顶尖综合学府，艺术与跨学科研究领先' },
+    { cn:'剑桥大学',           en:'University of Cambridge',               loc:'英国-英格兰-剑桥',        abbr:'CAM', g:'from-sky-500 to-blue-700',    intro:'历史悠久的研究型名校，学术传统深厚' },
+    { cn:'苏黎世联邦理工学院', en:'ETH Zurich',                             loc:'瑞士-苏黎世',            abbr:'ETH', g:'from-teal-500 to-emerald-700', intro:'欧洲顶尖理工院校，设计与工程交叉见长' },
+    { cn:'新加坡国立大学',     en:'National University of Singapore',      loc:'新加坡',                 abbr:'NUS', g:'from-orange-400 to-red-600',   intro:'亚洲顶尖综合大学，设计与创意学科活跃' },
+    { cn:'墨尔本大学',         en:'University of Melbourne',               loc:'澳大利亚-墨尔本',         abbr:'UM',  g:'from-cyan-500 to-blue-600',    intro:'澳洲顶尖学府，艺术与设计领域声誉卓著' },
+    { cn:'多伦多大学',         en:'University of Toronto',                 loc:'加拿大-安大略-多伦多',    abbr:'UT',  g:'from-blue-600 to-blue-900',    intro:'加拿大顶尖研究型大学，多元文化环境' },
+    { cn:'东京大学',           en:'The University of Tokyo',               loc:'日本-东京',              abbr:'UTK', g:'from-rose-500 to-red-700',     intro:'亚洲顶尖学府，建筑与艺术研究积淀深厚' },
+    { cn:'加州理工学院',       en:'California Institute of Technology',    loc:'美国-加利福尼亚-帕萨迪纳', abbr:'CIT', g:'from-yellow-500 to-orange-600', intro:'世界顶尖理工院校，艺术与科学交融' },
+    { cn:'帝国理工学院',       en:'Imperial College London',               loc:'英国-伦敦',              abbr:'IC',  g:'from-purple-500 to-indigo-700', intro:'欧洲顶尖研究型大学，设计工程优势突出' }
+  ];
+
+  const list = document.getElementById('schoolList');
+  // 从地点字段提取国家（第一段）
+  const countryOf = s => s.loc.split('-')[0];
+  // 当前筛选国家，null 表示全部
+  let currentCountry = null;
+
+  function renderList() {
+    list.innerHTML = '';
+    const shown = schools.map((s, i) => ({ s, i })).filter(({ s }) => !currentCountry || countryOf(s) === currentCountry);
+    if (!shown.length) {
+      list.innerHTML = '<div class="text-center text-gray-400 text-[12px] py-10">暂无该国家的合作院校</div>';
+      return;
+    }
+    shown.forEach(({ s, i }) => {
+      const card = document.createElement('div');
+      card.className = 'bg-white/90 rounded-2xl p-2.5 shadow-sm border border-pink-100 cursor-pointer';
+      card.onclick = () => openDetail(i);
+      card.innerHTML =
+        '<div class="flex gap-2.5">' +
+          '<img src="' + avatars[i] + '" alt="" class="w-[62px] h-[62px] rounded-xl object-cover shrink-0 bg-gray-100">' +
+          '<div class="flex-1 min-w-0">' +
+            '<div class="text-[15px] font-bold text-gray-900 leading-tight">' + s.cn + '</div>' +
+            '<div class="text-[11px] text-gray-500 mt-1 flex items-center gap-1"><i class="fa-solid fa-location-dot text-pink-400"></i>' + s.loc + '</div>' +
+            '<div class="text-[11px] text-gray-500 mt-1 truncate">' + s.intro + '</div>' +
+          '</div>' +
+        '</div>';
+      list.appendChild(card);
+    });
+  }
+  renderList();
+
+  // 国家下拉菜单
+  function toggleCountryMenu() {
+    const menu = document.getElementById('countryMenu');
+    if (!menu.classList.contains('hidden')) { menu.classList.add('hidden'); return; }
+    const countries = ['全部国家', ...Array.from(new Set(schools.map(countryOf)))];
+    menu.innerHTML = countries.map(c =>
+      '<button class="country-opt block w-full text-left px-3 py-1.5 text-[11px] hover:bg-pink-50 ' +
+      ((c === '全部国家' && !currentCountry) || c === currentCountry ? 'text-pink-600 font-bold' : 'text-gray-600') +
+      '" onclick="selectCountry(\'' + (c === '全部国家' ? '' : c) + '\')">' + c + '</button>'
+    ).join('');
+    menu.classList.remove('hidden');
+  }
+  function selectCountry(c) {
+    currentCountry = c || null;
+    document.getElementById('countryLabel').textContent = c || '全部国家';
+    document.getElementById('countryMenu').classList.add('hidden');
+    renderList();
+    document.getElementById('phoneScreen').scrollTop = 0;
+  }
+  // 点击空白处关闭国家菜单
+  document.addEventListener('click', e => {
+    const menu = document.getElementById('countryMenu');
+    if (menu && !menu.classList.contains('hidden') && !e.target.closest('#countryMenu') && !e.target.closest('[onclick="toggleCountryMenu()"]')) {
+      menu.classList.add('hidden');
+    }
+  });
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+  }
+
+  // ===== 二级页：合作院校详情 =====
+  const heroImg = 'img/hero.jpg';
+
+  // 各院校的详情文案（占位数据）
+  const detailInfo = {
+    '麻省理工学院':   { founded:'成立时间：1861 年', addr:'校区地址：美国马萨诸塞州剑桥市', rank:'US NEWS 排名 #2', intro:'麻省理工学院（Massachusetts Institute of Technology）坐落于美国马萨诸塞州剑桥市，是一所享誉世界的私立研究型大学。学校以工程、计算机科学与自然科学见长，长期位居全球大学排名前列。作为斯芬克合作院校，双方围绕艺术与科技交叉学科开展课程共建、短期访学与作品集指导等合作，为学生提供多元化的国际学习路径。' },
+    '斯坦福大学':     { founded:'成立时间：1885 年', addr:'校区地址：美国加利福尼亚州帕洛阿托', rank:'US NEWS 排名 #3', intro:'斯坦福大学（Stanford University）位于美国加利福尼亚州帕洛阿托，是一所顶尖私立研究型大学。学校在艺术设计、人文社科与创新创业领域拥有深厚积淀。通过斯芬克的合作项目，学生可参与交换学习、工作坊及联合展览，拓展国际艺术视野。' },
+    '牛津大学':       { founded:'成立时间：1096 年', addr:'校区地址：英国英格兰牛津市', rank:'US NEWS 排名 #5', intro:'牛津大学（University of Oxford）位于英国牛津市，是英语世界最古老的大学之一。其艺术、人文与社会科学学科享誉全球。斯芬克与牛津大学相关项目合作，为学生提供学术交流与艺术策展等方向的学习机会。' },
+    '哈佛大学':       { founded:'成立时间：1636 年', addr:'校区地址：美国马萨诸塞州剑桥市', rank:'US NEWS 排名 #1', intro:'哈佛大学（Harvard University）坐落于美国马萨诸塞州剑桥市，是全球最具影响力的高等学府之一。学校在艺术、设计及跨学科研究方面资源丰富。合作项目聚焦艺术理论、创意实践与国际化人才培养。' },
+    '剑桥大学':       { founded:'成立时间：1209 年', addr:'校区地址：英国英格兰剑桥市', rank:'US NEWS 排名 #6', intro:'剑桥大学（University of Cambridge）位于英国剑桥市，是世界著名的研究型大学。其艺术与建筑、人文传统深厚。斯芬克合作项目为学生提供短期课程与学术走访等多元选择。' },
+    '苏黎世联邦理工学院': { founded:'成立时间：1855 年', addr:'校区地址：瑞士苏黎世', rank:'US NEWS 排名 #8', intro:'苏黎世联邦理工学院（ETH Zurich）位于瑞士苏黎世，是欧洲顶尖的理工类大学。学校在设计、建筑与工程交叉领域实力突出，合作项目注重艺术与技术的融合实践。' },
+    '新加坡国立大学': { founded:'成立时间：1905 年', addr:'校区地址：新加坡', rank:'US NEWS 排名 #26', intro:'新加坡国立大学（National University of Singapore）位于新加坡，是亚洲顶尖的综合性大学。其设计与创意学科在亚洲具有影响力，为学生提供丰富的亚洲语境下的艺术学习机会。' },
+    '墨尔本大学':     { founded:'成立时间：1853 年', addr:'校区地址：澳大利亚墨尔本', rank:'US NEWS 排名 #27', intro:'墨尔本大学（University of Melbourne）位于澳大利亚墨尔本，是澳大利亚顶尖学府。学校在艺术、建筑与设计领域声誉卓著，合作项目涵盖交换学习与联合工作坊。' },
+    '多伦多大学':     { founded:'成立时间：1827 年', addr:'校区地址：加拿大多伦多', rank:'US NEWS 排名 #17', intro:'多伦多大学（University of Toronto）位于加拿大多伦多，是加拿大顶尖研究型大学。其艺术与人文学院资源丰富，为学生提供多元文化的艺术学习环境。' },
+    '东京大学':       { founded:'成立时间：1877 年', addr:'校区地址：日本东京', rank:'US NEWS 排名 #35', intro:'东京大学（The University of Tokyo）位于日本东京，是亚洲顶尖学府。其在建筑、艺术与跨学科研究领域积淀深厚，合作项目注重东方美学与国际视野的结合。' },
+    '加州理工学院':   { founded:'成立时间：1891 年', addr:'校区地址：美国加利福尼亚州帕萨迪纳', rank:'US NEWS 排名 #4', intro:'加州理工学院（California Institute of Technology）位于美国加州帕萨迪纳，是世界顶尖的理工院校。学校强调艺术与科学的交融，合作项目为创意人才提供独特的跨学科学习体验。' },
+    '帝国理工学院':   { founded:'成立时间：1907 年', addr:'校区地址：英国伦敦', rank:'US NEWS 排名 #9', intro:'帝国理工学院（Imperial College London）位于英国伦敦，是欧洲顶尖的研究型大学。其在设计工程与创新领域优势明显，合作项目聚焦创意科技与艺术实践的结合。' }
+  };
+
+  let currentSchool = null;
+
+  function openDetail(i) {
+    currentSchool = i;
+    const s = schools[i];
+    const d = detailInfo[s.cn] || { founded:'成立时间：——', addr:'校区地址：——', rank:'US NEWS 排名 ——', intro:'院校简介占位内容。' };
+    document.getElementById('dLogo').textContent = s.abbr;
+    document.getElementById('dName').textContent = s.cn;
+    document.getElementById('dFounded').textContent = d.founded;
+    document.getElementById('dAddr').textContent = d.addr;
+    document.getElementById('dIntro').textContent = d.intro;
+    document.getElementById('dCoop').textContent = s.cn + '和斯芬克共同合作为海外学生开办招聘会，岗位包括设计、创意、策划等方向，企业包括新东方斯芬克合作用人单位。';
+    document.getElementById('dHero').src = heroImg;
+    // 列表回顶部并锁定滚动，避免详情页下方透出一截列表卡片
+    const ps = document.getElementById('phoneScreen');
+    ps.scrollTop = 0;
+    ps.style.overflowY = 'hidden';
+    document.getElementById('detailPage').style.display = 'block';
+    document.getElementById('detailPage').scrollTop = 0;
+  }
+  function closeDetail() {
+    currentSchool = null;
+    document.getElementById('detailPage').style.display = 'none';
+    const ps = document.getElementById('phoneScreen');
+    ps.style.overflowY = 'auto';
+    ps.scrollTop = 0;
+  }
+
+  // ===== 客服会话弹窗 =====
+  function openChat() {
+    document.getElementById('chatPage').style.display = 'flex';
+  }
+  function closeChat() {
+    document.getElementById('chatPage').style.display = 'none';
+  }
+
+  // ===== 分享面板 =====
+  function openShare() {
+    document.getElementById('shareMask').classList.add('show');
+    document.getElementById('shareSheet').classList.add('show');
+  }
+  function closeShare() {
+    document.getElementById('shareMask').classList.remove('show');
+    document.getElementById('shareSheet').classList.remove('show');
+  }
+  function shareToWechat() {
+    closeShare();
+    showToast('已复制分享链接，可粘贴发送给微信好友');
+  }
+  function openPoster() {
+    closeShare();
+    const nameEl = document.getElementById('posterName');
+    const subEl = document.getElementById('posterSub');
+    const introEl = document.getElementById('posterIntro');
+    const coopEl = document.getElementById('posterCoop');
+    if (currentSchool !== null) {
+      const s = schools[currentSchool];
+      const d = detailInfo[s.cn] || {};
+      nameEl.textContent = s.cn;
+      subEl.textContent = s.loc.replace(/-/g, ' · ');
+      const full = d.intro || '';
+      introEl.textContent = full.length > 58 ? full.slice(0, 58) + '…' : full;
+      coopEl.textContent = s.cn + '和斯芬克共同合作为海外学生开办招聘会，岗位包括设计、创意、策划等方向，企业包括新东方斯芬克合作用人单位。';
+    } else {
+      nameEl.innerHTML = '斯芬克招聘会<br>合作院校';
+      subEl.textContent = 'CAMPUS RECRUITMENT · SFK';
+      introEl.innerHTML = '携手全球名校，链接职业未来<br>与海外院校面对面，开启你的艺术留学新程';
+      coopEl.textContent = '';
+    }
+    document.getElementById('posterPage').style.display = 'flex';
+  }
+  function closePoster() {
+    document.getElementById('posterPage').style.display = 'none';
+  }
+  function savePoster() {
+    showToast('海报已生成，长按图片可保存（原型演示）');
+  }
+</script>
+</body>
+</html>
